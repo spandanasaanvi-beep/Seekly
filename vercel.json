@@ -1,0 +1,74 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "app": {
+      "root": ".",
+      "installCommand": "npm ci",
+      "buildCommand": "npm run build",
+      "outputDirectory": "dist",
+      "rewrites": [
+        {
+          "source": "/",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/browse",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/login",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/register",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/dashboard",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/(.*)",
+          "destination": "/index.html"
+        }
+      ]
+    },
+    "api": {
+      "root": ".",
+      "entrypoint": "src/app.ts",
+      "installCommand": "npm ci"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/assets/(.*)",
+      "destination": {
+        "service": "app"
+      }
+    },
+    {
+      "source": "/favicon.svg",
+      "destination": {
+        "service": "app"
+      }
+    },
+    {
+      "source": "/icons.svg",
+      "destination": {
+        "service": "app"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "app"
+      }
+    }
+  ]
+}

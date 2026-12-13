@@ -9,8 +9,8 @@ import { createApplicationImageSignedUrl, uploadApplicationImage } from './stora
 import { auth } from './auth.js'
 import { verifySession } from './session.js'
 import { requireAdmin } from './admin.js'
-import { applications, categories, conversations, conversationParticipants, matchHistory, matches, applicationStatusHistory } from '../../../packages/database/schema.js'
-import { createDuplicateHash, getMatchOwnership, runMatching, scoreMatch } from './matching.js'
+import { applications, categories } from '../../../packages/database/schema.js'
+import { createDuplicateHash, runMatching } from './matching.js'
 
 if (process.env.NODE_ENV !== 'production') {
   loadEnv({
@@ -20,10 +20,13 @@ if (process.env.NODE_ENV !== 'production') {
 }
 
 const app = new Hono()
-const allowedOrigins = process.env.ALLOWED_ORIGINS?.split(',').map(origin => origin.trim()).filter(Boolean) ?? [
-  'http://127.0.0.1:5173',
-  'http://localhost:5173',
-]
+const allowedOrigins = process.env.NODE_ENV === 'production'
+  ? (process.env.ALLOWED_ORIGINS?.split(',').map(origin => origin.trim()).filter(Boolean) ?? [])
+  : [
+      'http://127.0.0.1:5173',
+      'http://localhost:5173',
+      ...(process.env.ALLOWED_ORIGINS?.split(',').map(origin => origin.trim()).filter(Boolean) ?? []),
+    ]
 app.use('*', cors({ origin: allowedOrigins, credentials: true }))
 
 app.all('/api/auth/*', c => auth.handler(c.req.raw))
@@ -203,11 +206,7 @@ app.post('/api/applications', async c => {
     return c.json({ error: 'Application could not be saved.' }, 500)
   }
 
-  let matchingError: string | null = null
   const matching = await runMatching(application.id)
-  if (matching.error) {
-    matchingError = matching.error
-  }
 
   return c.json({
     application,

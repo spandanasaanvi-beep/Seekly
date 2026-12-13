@@ -29,7 +29,11 @@ export type ConfigStatus = {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
-const apiBaseURL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8787').replace(/\/$/, '')
+const configuredApiUrl = import.meta.env.VITE_API_URL?.trim()
+if (import.meta.env.PROD && !configuredApiUrl) {
+  throw new Error('VITE_API_URL is required in production')
+}
+const apiBaseURL = configuredApiUrl?.replace(/\/$/, '') || (import.meta.env.DEV ? 'http://127.0.0.1:8787' : window.location.origin)
 let configStatusPromise: Promise<ConfigStatus | null> | null = null
 
 function loadConfigStatus() {

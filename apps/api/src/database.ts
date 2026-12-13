@@ -19,7 +19,8 @@ function createDatabaseClient() {
 
   const sql = postgres(connectionString, {
     ssl: 'require',
-    max: 10,
+    max: 1,
+    prepare: false,
   })
 
   return drizzle(sql, { schema })

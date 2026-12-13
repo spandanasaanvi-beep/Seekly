@@ -20,13 +20,23 @@ if (!process.env.BETTER_AUTH_SECRET) {
   throw new Error('Better Auth requires BETTER_AUTH_SECRET')
 }
 
-const baseURL = process.env.BETTER_AUTH_URL || 'http://127.0.0.1:8787'
-const trustedOrigins = [
-  baseURL,
-  'http://127.0.0.1:5173',
-  'http://localhost:5173',
-  ...(process.env.ALLOWED_ORIGINS?.split(',').map(origin => origin.trim()).filter(Boolean) ?? []),
-]
+const isProduction = process.env.NODE_ENV === 'production'
+const configuredBaseURL = process.env.BETTER_AUTH_URL?.trim()
+if (isProduction && !configuredBaseURL) {
+  throw new Error('BETTER_AUTH_URL is required in production')
+}
+const baseURL = configuredBaseURL || 'http://127.0.0.1:8787'
+const trustedOrigins = isProduction
+  ? [
+      baseURL,
+      ...(process.env.ALLOWED_ORIGINS?.split(',').map(origin => origin.trim()).filter(Boolean) ?? []),
+    ]
+  : [
+      baseURL,
+      'http://127.0.0.1:5173',
+      'http://localhost:5173',
+      ...(process.env.ALLOWED_ORIGINS?.split(',').map(origin => origin.trim()).filter(Boolean) ?? []),
+    ]
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, {

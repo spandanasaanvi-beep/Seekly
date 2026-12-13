@@ -1,14 +1,10 @@
 import { createHash } from 'node:crypto'
-import { and, eq, inArray, ne, notInArray } from 'drizzle-orm'
+import { and, eq, inArray, ne } from 'drizzle-orm'
 import { db } from './database.js'
 import {
-  applicationStatusHistory,
   applications,
-  conversationParticipants,
-  conversations,
   matchHistory,
   matches,
-  user,
 } from '../../../packages/database/schema.js'
 
 export type MatchCandidate = typeof applications.$inferSelect
@@ -53,7 +49,7 @@ export function textSimilarity(a: string, b: string): number {
   return intersection / union
 }
 
-export function scoreMatch(lost: MatchCandidate, found: MatchCandidate, categoryNames: { lost?: string; found?: string } = {}) {
+export function scoreMatch(lost: MatchCandidate, found: MatchCandidate) {
   const nameSimilarity = textSimilarity(lost.itemName, found.itemName)
   const descriptionSimilarity = textSimilarity(lost.description, found.description)
   const locationSimilarity = textSimilarity(lost.publicLocationName, found.publicLocationName)

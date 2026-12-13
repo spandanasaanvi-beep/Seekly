@@ -162,7 +162,11 @@ function Browse() {
   const [type, setType] = useState('')
   const [items, setItems] = useState<Array<{ id: string; public_id: string; type: string; item_name: string; description: string; category: string | null; location_name: string; created_at: string }>>([])
   const [loading, setLoading] = useState(true)
-  const apiBaseURL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8787').replace(/\/$/, '')
+  const configuredApiUrl = import.meta.env.VITE_API_URL?.trim()
+  if (import.meta.env.PROD && !configuredApiUrl) {
+    throw new Error('VITE_API_URL is required in production')
+  }
+  const apiBaseURL = configuredApiUrl?.replace(/\/$/, '') || (import.meta.env.DEV ? 'http://127.0.0.1:8787' : window.location.origin)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -309,7 +313,14 @@ function Dashboard() {
       setAdminVerified(false)
       return
     }
-    void fetch(`${(import.meta.env.VITE_API_URL || 'http://127.0.0.1:8787').replace(/\/$/, '')}/api/admin/session-check`, {
+    const configuredApiUrl = import.meta.env.VITE_API_URL?.trim()
+    if (import.meta.env.PROD && !configuredApiUrl) {
+      setAdminChecking(false)
+      setAdminVerified(false)
+      return
+    }
+    const apiBaseURL = configuredApiUrl?.replace(/\/$/, '') || (import.meta.env.DEV ? 'http://127.0.0.1:8787' : window.location.origin)
+    void fetch(`${apiBaseURL}/api/admin/session-check`, {
       credentials: 'include',
     }).then(response => {
       if (!cancelled) {
@@ -362,10 +373,19 @@ function DashboardPanel({ active, refreshKey }: { active: string; refreshKey: nu
   const { configStatus, configLoading } = useAuth()
   const [ownerApplications, setOwnerApplications] = useState<Array<{ id: string; publicId: string; type: 'lost' | 'found'; itemName: string; description: string; status: string; publicLocationName: string; eventDate: string; createdAt: string }>>([])
   const [ownerLoading, setOwnerLoading] = useState(false)
-  const apiBaseURL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8787').replace(/\/$/, '')
+  const configuredApiUrl = import.meta.env.VITE_API_URL?.trim()
+  if (import.meta.env.PROD && !configuredApiUrl) {
+    setOwnerLoading(false)
+  }
+  const apiBaseURL = configuredApiUrl?.replace(/\/$/, '') || (import.meta.env.DEV ? 'http://127.0.0.1:8787' : window.location.origin)
 
   useEffect(() => {
     if (active !== 'Lost Items' && active !== 'Found Items') return
+    if (import.meta.env.PROD && !import.meta.env.VITE_API_URL?.trim()) {
+      setOwnerLoading(false)
+      setOwnerApplications([])
+      return
+    }
     const controller = new AbortController()
     const type = active === 'Lost Items' ? 'lost' : 'found'
     setOwnerLoading(true)
@@ -448,7 +468,12 @@ function ApplicationForm({ onSubmitted }: { onSubmitted: () => void }) {
     setError('')
     setSubmitting(true)
     try {
-      const apiBaseURL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8787').replace(/\/$/, '')
+      const configuredApiUrl = import.meta.env.VITE_API_URL?.trim()
+      if (import.meta.env.PROD && !configuredApiUrl) {
+        setError('VITE_API_URL is required in production.')
+        return
+      }
+      const apiBaseURL = configuredApiUrl?.replace(/\/$/, '') || (import.meta.env.DEV ? 'http://127.0.0.1:8787' : window.location.origin)
       const response = await fetch(`${apiBaseURL}/api/applications`, {
         method: 'POST',
         credentials: 'include',
