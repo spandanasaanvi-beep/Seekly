@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+!.env.example
+node_modules
+apps/api/node_modules
+dist
+apps/api/dist
+.vscode
+*.log
