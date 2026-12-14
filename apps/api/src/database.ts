@@ -15,6 +15,9 @@ function createDatabaseClient() {
     ssl: 'require',
     max: 1,
     prepare: false,
+    connect_timeout: 10,
+    idle_timeout: 20,
+    max_lifetime: 60 * 30,
   })
 
   return drizzle(sql, { schema })
