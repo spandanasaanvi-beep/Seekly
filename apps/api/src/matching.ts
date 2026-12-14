@@ -90,6 +90,7 @@ export function scoreMatch(lost: MatchCandidate, found: MatchCandidate) {
 }
 
 export function createDuplicateHash(input: {
+  type: 'lost' | 'found'
   itemName: string
   description: string
   categoryName: string
@@ -97,6 +98,7 @@ export function createDuplicateHash(input: {
   eventDate: Date
 }) {
   const value = [
+    input.type,
     normalizeText(input.itemName),
     normalizeText(input.description),
     normalizeText(input.categoryName),

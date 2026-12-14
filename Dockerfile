@@ -17,4 +17,4 @@ RUN npm run build --prefix apps/api
 
 EXPOSE 8080
 
-CMD ["node", "apps/api/dist/apps/api/src/index.js"]
+CMD ["node", "apps/api/dist/apps/api/src/server.js"]

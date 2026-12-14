@@ -8,7 +8,7 @@ import {
   matches,
 } from '../../../packages/database/schema.js'
 
-const STORAGE_BUCKET = 'seekly-images'
+const STORAGE_BUCKET = process.env.SUPABASE_STORAGE_BUCKET?.trim() || 'seekly-images'
 const SIGNED_URL_EXPIRY_SECONDS = 300
 const MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
@@ -23,7 +23,7 @@ function getServerSupabaseClient() {
   const url = process.env.SUPABASE_URL?.replace(/\/rest\/v1\/?$/, '')
   const secretKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 
-  if (!url || !secretKey?.startsWith('sb_secret_')) {
+  if (!url || (!secretKey?.startsWith('sb_secret_') && !secretKey?.startsWith('eyJ'))) {
     return null
   }
 

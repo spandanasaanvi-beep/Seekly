@@ -5,7 +5,7 @@ import { db } from './database.js'
 import { user } from '../../../packages/database/schema.js'
 
 export async function verifySession(c: Context) {
-  if (!db) {
+  if (!db || !auth) {
     return null
   }
 

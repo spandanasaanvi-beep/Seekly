@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { getApiBaseURL } from './api'
 
 export type CurrentUser = {
   id: string
@@ -29,11 +30,7 @@ export type ConfigStatus = {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
-const configuredApiUrl = import.meta.env.VITE_API_URL?.trim()
-if (import.meta.env.PROD && !configuredApiUrl) {
-  throw new Error('VITE_API_URL is required in production')
-}
-const apiBaseURL = configuredApiUrl?.replace(/\/$/, '') || (import.meta.env.DEV ? 'http://127.0.0.1:8787' : window.location.origin)
+const apiBaseURL = getApiBaseURL()
 let configStatusPromise: Promise<ConfigStatus | null> | null = null
 
 function loadConfigStatus() {

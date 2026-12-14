@@ -8,6 +8,7 @@ import {
 import './App.css'
 import { AuthProvider, useAuth } from './AuthContext'
 import { authClient } from './auth-client'
+import { getApiBaseURL } from './api'
 
 const categories = ['Electronics', 'Keys', 'Documents', 'Bags', 'Clothing', 'Books', 'Other']
 
@@ -162,11 +163,7 @@ function Browse() {
   const [type, setType] = useState('')
   const [items, setItems] = useState<Array<{ id: string; public_id: string; type: string; item_name: string; description: string; category: string | null; location_name: string; created_at: string }>>([])
   const [loading, setLoading] = useState(true)
-  const configuredApiUrl = import.meta.env.VITE_API_URL?.trim()
-  if (import.meta.env.PROD && !configuredApiUrl) {
-    throw new Error('VITE_API_URL is required in production')
-  }
-  const apiBaseURL = configuredApiUrl?.replace(/\/$/, '') || (import.meta.env.DEV ? 'http://127.0.0.1:8787' : window.location.origin)
+  const apiBaseURL = getApiBaseURL()
 
   useEffect(() => {
     const controller = new AbortController()
@@ -313,13 +310,7 @@ function Dashboard() {
       setAdminVerified(false)
       return
     }
-    const configuredApiUrl = import.meta.env.VITE_API_URL?.trim()
-    if (import.meta.env.PROD && !configuredApiUrl) {
-      setAdminChecking(false)
-      setAdminVerified(false)
-      return
-    }
-    const apiBaseURL = configuredApiUrl?.replace(/\/$/, '') || (import.meta.env.DEV ? 'http://127.0.0.1:8787' : window.location.origin)
+    const apiBaseURL = getApiBaseURL()
     void fetch(`${apiBaseURL}/api/admin/session-check`, {
       credentials: 'include',
     }).then(response => {
@@ -363,29 +354,25 @@ function Dashboard() {
       </aside>
       <main className="dashboard-main">
         <header><div><small>Dashboard</small><h1>{active}</h1></div><div className="avatar">{user.name?.slice(0, 2).toUpperCase() || 'SE'}</div></header>
-        {active === 'New Application' ? <ApplicationForm onSubmitted={() => setRefreshKey(value => value + 1)} /> : <DashboardPanel active={active} refreshKey={refreshKey} />}
+        {active === 'New Application' ? <ApplicationForm onSubmitted={() => setRefreshKey(value => value + 1)} /> : <DashboardPanel active={active} refreshKey={refreshKey} setRefreshKey={setRefreshKey} />}
       </main>
     </div>
   )
 }
 
-function DashboardPanel({ active, refreshKey }: { active: string; refreshKey: number }) {
+function DashboardPanel({ active, refreshKey, setRefreshKey }: { active: string; refreshKey: number; setRefreshKey: (value: (current: number) => number) => void }) {
   const { configStatus, configLoading } = useAuth()
   const [ownerApplications, setOwnerApplications] = useState<Array<{ id: string; publicId: string; type: 'lost' | 'found'; itemName: string; description: string; status: string; publicLocationName: string; eventDate: string; createdAt: string }>>([])
   const [ownerLoading, setOwnerLoading] = useState(false)
-  const configuredApiUrl = import.meta.env.VITE_API_URL?.trim()
-  if (import.meta.env.PROD && !configuredApiUrl) {
-    setOwnerLoading(false)
-  }
-  const apiBaseURL = configuredApiUrl?.replace(/\/$/, '') || (import.meta.env.DEV ? 'http://127.0.0.1:8787' : window.location.origin)
+  const [matches, setMatches] = useState<Array<{ id: string; score_percent: number; status: string; lost_confirmed: boolean; found_confirmed: boolean; lost_item_name: string; found_item_name: string }>>([])
+  const [conversations, setConversations] = useState<Array<{ id: string; match_id: string }>>([])
+  const [messageText, setMessageText] = useState('')
+  const [messages, setMessages] = useState<Array<{ id: string; sender_id: string; body: string; created_at: string }>>([])
+  const [selectedMatchId, setSelectedMatchId] = useState('')
+  const apiBaseURL = getApiBaseURL()
 
   useEffect(() => {
     if (active !== 'Lost Items' && active !== 'Found Items') return
-    if (import.meta.env.PROD && !import.meta.env.VITE_API_URL?.trim()) {
-      setOwnerLoading(false)
-      setOwnerApplications([])
-      return
-    }
     const controller = new AbortController()
     const type = active === 'Lost Items' ? 'lost' : 'found'
     setOwnerLoading(true)
@@ -405,6 +392,33 @@ function DashboardPanel({ active, refreshKey }: { active: string; refreshKey: nu
       .finally(() => setOwnerLoading(false))
     return () => controller.abort()
   }, [active, refreshKey, apiBaseURL])
+
+  useEffect(() => {
+    if (active !== 'Matches') return
+    void fetch(`${apiBaseURL}/api/matches/mine`, { credentials: 'include' })
+      .then(async response => response.ok ? await response.json() : { matches: [] })
+      .then((data: { matches: typeof matches }) => setMatches(data.matches))
+      .catch(() => setMatches([]))
+  }, [active, refreshKey, apiBaseURL])
+
+  useEffect(() => {
+    if (active !== 'Messages') return
+    void fetch(`${apiBaseURL}/api/conversations`, { credentials: 'include' })
+      .then(async response => response.ok ? await response.json() : { conversations: [] })
+      .then((data: { conversations: typeof conversations }) => {
+        setConversations(data.conversations)
+        if (!selectedMatchId && data.conversations[0]) setSelectedMatchId(data.conversations[0].match_id)
+      })
+      .catch(() => setConversations([]))
+  }, [active, refreshKey, apiBaseURL, selectedMatchId])
+
+  useEffect(() => {
+    if (active !== 'Messages' || !selectedMatchId) return
+    void fetch(`${apiBaseURL}/api/conversations/${selectedMatchId}/messages`, { credentials: 'include' })
+      .then(async response => response.ok ? await response.json() : { messages: [] })
+      .then((data: { messages: typeof messages }) => setMessages(data.messages))
+      .catch(() => setMessages([]))
+  }, [active, apiBaseURL, selectedMatchId])
   if (active === 'Admin') return (
     <div className="dashboard-empty"><ShieldCheck size={34} /><h2>Administrator review</h2><p>Access to applications, fraud reports and audit history is restricted to verified administrators.</p></div>
   )
@@ -416,8 +430,44 @@ function DashboardPanel({ active, refreshKey }: { active: string; refreshKey: nu
       <div className="stat-grid"><article><span>Lost applications</span><strong>—</strong></article><article><span>Found applications</span><strong>—</strong></article><article><span>Potential matches</span><strong>—</strong></article></div>
       <div className="dashboard-empty"><Inbox size={34} /><h2>No applications yet</h2><p>Submit a lost or found item to start your first application.</p></div></>
   )
-  if (active === 'Matches') return <div className="dashboard-empty"><Compass size={34} /><h2>No matches to review</h2><p>Matches will appear only after approved applications are available.</p></div>
-  if (active === 'Messages') return <div className="dashboard-empty"><MessageCircle size={34} /><h2>No conversations</h2><p>Private conversations become available after both users confirm a match.</p></div>
+  if (active === 'Matches') {
+    if (matches.length === 0) return <div className="dashboard-empty"><Compass size={34} /><h2>No matches to review</h2><p>Matches will appear after your application is approved and another application qualifies.</p></div>
+    return <div className="owner-application-grid">{matches.map(match => (
+      <article className="owner-application-card" key={match.id}>
+        <div><span>{match.status}</span><strong>{match.score_percent}%</strong></div>
+        <h2>{match.lost_item_name} ↔ {match.found_item_name}</h2>
+        <p>Lost confirmed: {match.lost_confirmed ? 'Yes' : 'No'} · Found confirmed: {match.found_confirmed ? 'Yes' : 'No'}</p>
+        {match.status !== 'confirmed' && <button className="button button-dark" onClick={async () => {
+          await fetch(`${apiBaseURL}/api/matches/${match.id}/confirm`, { method: 'POST', credentials: 'include' })
+          setRefreshKey(value => value + 1)
+        }}>Confirm match</button>}
+      </article>
+    ))}</div>
+  }
+  if (active === 'Messages') {
+    if (conversations.length === 0) return <div className="dashboard-empty"><MessageCircle size={34} /><h2>No conversations</h2><p>Private conversations become available after both users confirm a match.</p></div>
+    async function sendMessage(e: React.FormEvent) {
+      e.preventDefault()
+      if (!messageText.trim() || !selectedMatchId) return
+      const response = await fetch(`${apiBaseURL}/api/conversations/${selectedMatchId}/messages`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body: messageText }),
+      })
+      if (response.ok) {
+        setMessageText('')
+        setRefreshKey(value => value + 1)
+      }
+    }
+    return (
+      <div className="dashboard-empty">
+        <div className="file-list">{conversations.map(conversation => <button key={conversation.id} type="button" className={selectedMatchId === conversation.match_id ? 'active' : ''} onClick={() => setSelectedMatchId(conversation.match_id)}>Conversation</button>)}</div>
+        <div className="owner-application-grid">{messages.map(message => <article className="owner-application-card" key={message.id}><p>{message.body}</p><small>{new Date(message.created_at).toLocaleString()}</small></article>)}</div>
+        <form onSubmit={sendMessage} className="application-form"><label>Message<textarea value={messageText} onChange={e => setMessageText(e.target.value)} rows={3} /></label><button className="button button-primary" type="submit">Send</button></form>
+      </div>
+    )
+  }
   if (active === 'Notifications') return <div className="dashboard-empty"><Bell size={34} /><h2>You’re all caught up</h2><p>Email notifications will be configured through the notification provider.</p></div>
   if (active === 'Lost Items' || active === 'Found Items') {
     if (ownerLoading) return <div className="dashboard-empty"><Inbox size={34} /><h2>Loading applications</h2></div>
@@ -468,12 +518,7 @@ function ApplicationForm({ onSubmitted }: { onSubmitted: () => void }) {
     setError('')
     setSubmitting(true)
     try {
-      const configuredApiUrl = import.meta.env.VITE_API_URL?.trim()
-      if (import.meta.env.PROD && !configuredApiUrl) {
-        setError('VITE_API_URL is required in production.')
-        return
-      }
-      const apiBaseURL = configuredApiUrl?.replace(/\/$/, '') || (import.meta.env.DEV ? 'http://127.0.0.1:8787' : window.location.origin)
+      const apiBaseURL = getApiBaseURL()
       const response = await fetch(`${apiBaseURL}/api/applications`, {
         method: 'POST',
         credentials: 'include',
@@ -489,10 +534,26 @@ function ApplicationForm({ onSubmitted }: { onSubmitted: () => void }) {
           details,
         }),
       })
-      const body = await response.json().catch(() => ({ error: 'Unable to process the server response.' })) as { application?: unknown; error?: string }
+      const body = await response.json().catch(() => ({ error: 'Unable to process the server response.' })) as { application?: { id: string }; error?: string }
       if (!response.ok) {
         setError(body.error || 'Application submission failed.')
         return
+      }
+      if (body.application?.id && files.length > 0) {
+        for (const file of files) {
+          const form = new FormData()
+          form.set('file', file)
+          const upload = await fetch(`${apiBaseURL}/api/applications/${body.application.id}/images`, {
+            method: 'POST',
+            credentials: 'include',
+            body: form,
+          })
+          if (!upload.ok) {
+            const uploadBody = await upload.json().catch(() => ({ error: 'Image upload failed.' })) as { error?: string }
+            setError(uploadBody.error || 'Image upload failed.')
+            return
+          }
+        }
       }
       setSubmitted(true)
       onSubmitted()

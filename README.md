@@ -32,4 +32,10 @@ Copy `.env.example` to `.env` and configure credentials before enabling live ser
 - AI vision: `AI_VISION_PROVIDER`, `AI_VISION_API_KEY`
 - Analytics: `VITE_GA_MEASUREMENT_ID`
 
-Apply `supabase/migrations/001_initial.sql` in the Supabase SQL editor. The complete Drizzle tables are in `packages/database/schema.ts`.
+Apply the migrations incrementally in a Supabase SQL editor:
+
+1. `packages/database/migrations_improved/0000_tranquil_mercury.sql`
+2. `packages/database/migrations_improved/0001_material_kingpin.sql`
+3. `supabase/migrations/002_seekly_hardening.sql`
+
+For Drizzle-managed environments, set `DATABASE_URL` and run `npm run db:generate` only for schema development; do not reset or drop existing tables. The complete Drizzle tables are in `packages/database/schema.ts`.
